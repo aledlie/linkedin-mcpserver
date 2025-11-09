@@ -47,5 +47,20 @@ export const linkedinApiSchemas = {
     messageBody: z.string().describe('Content of the message to send'),
     recipientUrn: z.string().describe('URN of the message recipient'),
     subject: z.string().optional().default('LinkedIn Connection').describe('Subject of the message')
+  },
+
+  /**
+   * Schema for getting OAuth authorization URL
+   */
+  getOAuthUrl: {
+    state: z.string().optional().describe('Optional state parameter for CSRF protection'),
+    scopes: z.array(z.string()).optional().describe('Array of OAuth scopes to request (default: openid, profile, email)')
+  },
+
+  /**
+   * Schema for exchanging OAuth authorization code
+   */
+  exchangeOAuthCode: {
+    code: z.string().describe('The authorization code received from the OAuth redirect')
   }
 }

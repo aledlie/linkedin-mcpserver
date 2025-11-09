@@ -7,7 +7,7 @@ import { LoggerService } from './services/logger.service.js'
 import { TokenService } from './services/token.service.js'
 
 import type { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { McpResourceResponse } from 'types/mcp.js'
+import { McpResourceResponse } from './types/mcp.js'
 
 /**
  * LinkedInMcpServer - Main server class for LinkedIn MCP integration
@@ -186,6 +186,50 @@ export class LinkedInMcpServer {
           return this.createResourceResponse(connections)
         } catch (error) {
           this.logger.error('User Connections Retrieval Failed', error)
+          throw error
+        }
+      }
+    )
+
+    // Get OAuth Authorization URL Tool
+    this.server.tool(
+      'get-oauth-url',
+      'Get the LinkedIn OAuth authorization URL for user authentication (backup authentication method)',
+      linkedinApiSchemas.getOAuthUrl,
+      async (params) => {
+        this.logger.info('Generating OAuth authorization URL')
+        try {
+          const url = this.tokenService.getAuthorizationUrl(
+            params.state as string | undefined,
+            params.scopes as string[] | undefined
+          )
+          return this.createResourceResponse({
+            authorizationUrl: url,
+            redirectUri: 'https://www.linkedin.com/developers/tools/oauth/redirect',
+            instructions: 'Visit the authorization URL, approve the application, and use the authorization code from the redirect URL with the exchange-oauth-code tool'
+          })
+        } catch (error) {
+          this.logger.error('OAuth URL generation failed', error)
+          throw error
+        }
+      }
+    )
+
+    // Exchange OAuth Authorization Code Tool
+    this.server.tool(
+      'exchange-oauth-code',
+      'Exchange an OAuth authorization code for an access token (backup authentication method)',
+      linkedinApiSchemas.exchangeOAuthCode,
+      async (params) => {
+        this.logger.info('Exchanging OAuth authorization code')
+        try {
+          await this.tokenService.exchangeAuthorizationCode(params.code as string)
+          return this.createResourceResponse({
+            success: true,
+            message: 'Successfully authenticated with LinkedIn via OAuth. Access token has been stored and will be used for subsequent API calls.'
+          })
+        } catch (error) {
+          this.logger.error('OAuth code exchange failed', error)
           throw error
         }
       }

@@ -1,4 +1,4 @@
-import { envSchema } from 'schemas/env.schema.js'
+import { envSchema } from '../schemas/env.schema.js'
 import { inject, injectable } from 'tsyringe'
 import { z } from 'zod'
 import { LoggerService } from '../services/logger.service.js'
@@ -22,14 +22,18 @@ import { LoggerService } from '../services/logger.service.js'
 @injectable()
 export class AuthConfig {
   private readonly authUrl: string = 'https://www.linkedin.com/oauth/v2'
-  private readonly clientId: string
-  private readonly clientSecret: string
+  private readonly clientId?: string
+  private readonly clientSecret?: string
+  private readonly accessToken?: string
+  private readonly redirectUri: string
   private readonly configurationValidationSchema = envSchema
 
   constructor(@inject(LoggerService) private readonly logger: LoggerService) {
     const env = this.validateEnvironment()
     this.clientId = env.LINKEDIN_CLIENT_ID
     this.clientSecret = env.LINKEDIN_CLIENT_SECRET
+    this.accessToken = env.LINKEDIN_ACCESS_TOKEN
+    this.redirectUri = env.LINKEDIN_REDIRECT_URI ?? 'https://www.linkedin.com/developers/tools/oauth/redirect'
     this.logger.debug('Authentication configuration loaded successfully')
   }
 
@@ -37,7 +41,7 @@ export class AuthConfig {
    * Gets the client ID for authentication
    * @returns The LinkedIn API client ID
    */
-  public getClientId(): string {
+  public getClientId(): string | undefined {
     return this.clientId
   }
 
@@ -45,8 +49,32 @@ export class AuthConfig {
    * Gets the client secret for authentication
    * @returns The LinkedIn API client secret
    */
-  public getClientSecret(): string {
+  public getClientSecret(): string | undefined {
     return this.clientSecret
+  }
+
+  /**
+   * Gets the pre-configured access token
+   * @returns The LinkedIn access token if configured
+   */
+  public getAccessToken(): string | undefined {
+    return this.accessToken
+  }
+
+  /**
+   * Checks if using a pre-configured access token
+   * @returns True if using access token instead of OAuth flow
+   */
+  public hasAccessToken(): boolean {
+    return !!this.accessToken
+  }
+
+  /**
+   * Gets the OAuth redirect URI
+   * @returns The configured redirect URI for OAuth flow
+   */
+  public getRedirectUri(): string {
+    return this.redirectUri
   }
 
   /**

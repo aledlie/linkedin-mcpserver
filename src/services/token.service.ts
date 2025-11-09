@@ -41,6 +41,15 @@ export class TokenService {
    * If a valid token exists, it's reused; otherwise obtains a new one
    */
   public async authenticate(): Promise<void> {
+    // Check if using a pre-configured access token
+    const configToken = this.config.getAccessToken()
+    if (configToken) {
+      this.accessToken = configToken
+      this.tokenExpiry = Date.now() + (365 * 24 * 60 * 60 * 1000) // Set expiry to 1 year for static tokens
+      this.logger.info('Using pre-configured access token.')
+      return
+    }
+
     if (this.hasValidToken()) {
       this.logger.info('Using existing valid token.')
       return
@@ -85,14 +94,81 @@ export class TokenService {
   }
 
   /**
+   * Exchanges an authorization code for an access token
+   * @param authorizationCode - The authorization code from OAuth redirect
+   */
+  public async exchangeAuthorizationCode(authorizationCode: string): Promise<void> {
+    try {
+      const clientId = this.getClientId()
+      const clientSecret = this.getClientSecret()
+
+      if (!clientId || !clientSecret) {
+        throw new Error('Client ID and Secret are required for OAuth flow')
+      }
+
+      const params = {
+        grant_type: 'authorization_code',
+        code: authorizationCode,
+        redirect_uri: this.config.getRedirectUri(),
+        client_id: clientId,
+        client_secret: clientSecret
+      }
+
+      this.logger.info('Exchanging authorization code for access token')
+      const response = await axios.post(`${this.getAuthUrl()}/accessToken`, null, { params })
+
+      this.accessToken = response.data.access_token
+      this.refreshToken = response.data.refresh_token ?? this.refreshToken
+      this.tokenExpiry = Date.now() + response.data.expires_in * 1000
+      this.logger.info('Access token obtained via authorization code exchange')
+    } catch (error) {
+      this.logger.error('Authorization code exchange failed.', error)
+      this.resetTokens()
+      throw new Error(`Authorization code exchange failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
+  }
+
+  /**
+   * Gets the OAuth authorization URL for user to authenticate
+   * @param state - Optional state parameter for CSRF protection
+   * @param scopes - Array of OAuth scopes to request
+   */
+  public getAuthorizationUrl(state?: string, scopes: string[] = ['openid', 'profile', 'email']): string {
+    const clientId = this.getClientId()
+    if (!clientId) {
+      throw new Error('Client ID is required for OAuth flow')
+    }
+
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: this.config.getRedirectUri(),
+      scope: scopes.join(' ')
+    })
+
+    if (state) {
+      params.append('state', state)
+    }
+
+    return `${this.getAuthUrl()}/authorization?${params.toString()}`
+  }
+
+  /**
    * Fetches a new token from the authentication server
    * @param grantType - The OAuth grant type to use
    */
   private async fetchToken(grantType: 'client_credentials' | 'refresh_token'): Promise<void> {
     try {
+      const clientId = this.getClientId()
+      const clientSecret = this.getClientSecret()
+
+      if (!clientId || !clientSecret) {
+        throw new Error('Client ID and Secret are required for OAuth flow')
+      }
+
       const params: Record<string, string> = {
-        client_id: this.getClientId(),
-        client_secret: this.getClientSecret(),
+        client_id: clientId,
+        client_secret: clientSecret,
         grant_type: grantType
       }
 
