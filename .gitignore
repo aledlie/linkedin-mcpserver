@@ -2,3 +2,9 @@ node_modules/
 build/
 *.log
 .env
+
+# Repomix output files
+repomix-output.xml
+
+# Personal/sensitive documentation
+docs/
