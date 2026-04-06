@@ -32,7 +32,8 @@ export class LoggerService implements ILogger {
         options: {
           colorize: true,
           translateTime: 'SYS:standard',
-          ignore: 'pid,hostname'
+          ignore: 'pid,hostname',
+          destination: 2 // Force logs to stderr (fd 2) instead of stdout (fd 1)
         }
       },
       level: process.env.LOG_LEVEL ?? 'info'
